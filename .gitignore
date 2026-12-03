@@ -1,0 +1,13 @@
+
+.env
+
+.venv/
+
+__pycache__/
+*.pyc
+
+mlruns/
+
+*.db
+
+.ipynb_checkpoints/
