@@ -11,3 +11,4 @@ mlruns/
 *.db
 
 .ipynb_checkpoints/
+Agent.txt
