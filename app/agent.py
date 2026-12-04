@@ -9,7 +9,7 @@ from app.tools import FUNCTIONS
 TRACE = []
 
 
-def run_agent(history, max_steps=5):
+def run_agent(history, max_steps=7):
     trace = {"steps": 0, "tool_calls": [], "tokens": 0, "seconds": 0.0}
     t0 = time.time()
     for _ in range(max_steps):
