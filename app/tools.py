@@ -1,90 +1,206 @@
-
 from datetime import datetime
+
 from app.database import create_connection
 
 
-def check_date(date):
-    """
-    Проверяет корректность даты.
-    """
-    try:
-        datetime.strptime(date, "%Y-%m-%d")
-        return True
-    except ValueError:
-        return False
+
+# =====================================================
+# TOOL DEFINITIONS
+# =====================================================
 
 
-def check_time(time):
-    """
-    Проверяет формат времени.
-    """
-    try:
-        datetime.strptime(time, "%H:%M")
-        return True
-    except ValueError:
-        return False
+def tool(name, description, *params):
+
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    p: {
+                        "type": "string"
+                    }
+                    for p in params
+                },
+                "required": list(params),
+            },
+        },
+    }
+
+
+
+TOOLS = [
+
+    tool(
+        "find_free_rooms",
+        "Найти свободные переговорки",
+        "date",
+        "time_from",
+        "time_to",
+        "participants",
+    ),
+
+    tool(
+        "book_room",
+        "Забронировать переговорку",
+        "room",
+        "date",
+        "time_from",
+        "time_to",
+        "participants",
+        "who",
+        "email",
+    ),
+
+    tool(
+        "cancel_booking",
+        "Отменить бронь",
+        "booking_id",
+    ),
+
+    tool(
+        "list_rooms",
+        "Показать список переговорок",
+    ),
+
+    tool(
+        "list_bookings",
+        "Показать брони на дату",
+        "date",
+    ),
+]
+
+
+
+# =====================================================
+# FUNCTIONS MAP
+# =====================================================
+
+
+FUNCTIONS = {}
+
+
+
+# =====================================================
+# ROOMS
+# =====================================================
 
 
 def list_rooms():
-    """
-    Возвращает список переговорок.
-    """
 
     conn = create_connection()
 
-    rooms = conn.execute(
+
+    rows = conn.execute(
         """
-        SELECT *
+        SELECT
+            name,
+            capacity,
+            floor
         FROM rooms
         ORDER BY id
         """
     ).fetchall()
 
+
     conn.close()
 
-    return [dict(room) for room in rooms]
+
+    return [
+        {
+            "room": row[0],
+            "capacity": row[1],
+            "floor": row[2],
+        }
+        for row in rows
+    ]
+
+
+
+# =====================================================
+# FIND FREE
+# =====================================================
 
 
 def find_free_rooms(
     date,
     time_from,
     time_to,
-    participants=None
+    participants
 ):
-    """
-    Ищет свободные переговорки.
-    """
+
+    try:
+
+        participants = int(
+            participants
+        )
+
+    except:
+
+        raise ValueError(
+            "Не указано количество участников"
+        )
+
 
     conn = create_connection()
 
-    query = """
-    SELECT *
-    FROM rooms
-    WHERE capacity >= ?
-    AND name NOT IN (
-        SELECT room
-        FROM bookings
-        WHERE date = ?
-        AND NOT (
-            time_to <= ?
-            OR time_from >= ?
-        )
-    )
-    """
 
     rows = conn.execute(
-        query,
+        """
+        SELECT
+            name,
+            capacity,
+            floor
+        FROM rooms
+
+        WHERE capacity >= ?
+
+        AND name NOT IN (
+
+            SELECT room
+
+            FROM bookings
+
+            WHERE date=?
+
+            AND NOT (
+                time_to <= ?
+                OR time_from >= ?
+            )
+        )
+
+        ORDER BY capacity
+
+        """,
         (
-            participants or 0,
+            participants,
             date,
             time_from,
-            time_to
+            time_to,
         )
     ).fetchall()
 
+
     conn.close()
 
-    return [dict(row) for row in rows]
+
+
+    return [
+        {
+            "room": row[0],
+            "capacity": row[1],
+            "floor": row[2],
+        }
+        for row in rows
+    ]
+
+
+
+# =====================================================
+# BOOK
+# =====================================================
 
 
 def book_room(
@@ -94,21 +210,178 @@ def book_room(
     time_to,
     participants,
     who,
-    email
+    email,
 ):
-    """
-    Создает бронь.
-    """
+
 
     conn = create_connection()
 
-    conn.execute(
+
+
+    # дата
+
+    try:
+
+        booking_date = datetime.strptime(
+            date,
+            "%Y-%m-%d"
+        ).date()
+
+
+        if booking_date < datetime.now().date():
+
+            raise ValueError(
+                "Дата в прошлом"
+            )
+
+
+    except ValueError:
+
+        conn.close()
+
+        raise
+
+
+
+    # время
+
+    try:
+
+        start = datetime.strptime(
+            time_from,
+            "%H:%M"
+        )
+
+        end = datetime.strptime(
+            time_to,
+            "%H:%M"
+        )
+
+
+        if end <= start:
+
+            raise ValueError(
+                "Конец раньше начала"
+            )
+
+
+    except ValueError:
+
+        conn.close()
+
+        raise ValueError(
+            "Некорректное время"
+        )
+
+
+
+    # комната существует
+
+    room_data = conn.execute(
         """
-        INSERT INTO bookings
-        (room, date, time_from, time_to, who, email)
-        VALUES (?, ?, ?, ?, ?, ?)
+        SELECT capacity
+        FROM rooms
+        WHERE name=?
         """,
         (
+            room,
+        )
+    ).fetchone()
+
+
+
+    if not room_data:
+
+        conn.close()
+
+        raise ValueError(
+            "Несуществующая переговорка"
+        )
+
+
+
+    if int(participants) > room_data[0]:
+
+        conn.close()
+
+        raise ValueError(
+            "Не хватает места в переговорке"
+        )
+
+
+
+    # лимит пользователя
+
+    count = conn.execute(
+        """
+        SELECT COUNT(*)
+
+        FROM bookings
+
+        WHERE email=?
+
+        AND date=?
+
+        """,
+        (
+            email,
+            date,
+        )
+    ).fetchone()[0]
+
+
+
+    if count >= 2:
+
+        conn.close()
+
+        raise ValueError(
+            "Лимит: максимум 2 брони в день на email"
+        )
+
+
+
+    # занятость
+
+    busy = conn.execute(
+        """
+        SELECT COUNT(*)
+
+        FROM bookings
+
+        WHERE room=?
+
+        AND date=?
+
+        AND NOT (
+            time_to <= ?
+            OR time_from >= ?
+        )
+
+        """,
+        (
+            room,
+            date,
+            time_from,
+            time_to,
+        )
+    ).fetchone()[0]
+
+
+
+    if busy:
+
+        conn.close()
+
+        raise ValueError(
+            "Слот уже занят"
+        )
+
+
+
+    cur = conn.execute(
+        """
+        INSERT INTO bookings(
             room,
             date,
             time_from,
@@ -116,58 +389,171 @@ def book_room(
             who,
             email
         )
+
+        VALUES(?,?,?,?,?,?)
+
+        """,
+        (
+            room,
+            date,
+            time_from,
+            time_to,
+            who,
+            email,
+        )
     )
 
+
+
     conn.commit()
+
     conn.close()
 
+
+
     return {
-        "status": "booked",
-        "room": room,
-        "date": date
+        "success": True,
+        "booking_id": cur.lastrowid,
+        "message":
+            f"Переговорка {room} забронирована"
     }
 
 
-def cancel_booking(booking_id):
-    """
-    Отмена брони.
-    """
+
+
+# =====================================================
+# BOOKINGS
+# =====================================================
+
+
+def list_bookings(date):
 
     conn = create_connection()
+
+
+    rows = conn.execute(
+        """
+        SELECT
+            id,
+            room,
+            time_from,
+            time_to,
+            who,
+            email
+
+        FROM bookings
+
+        WHERE date=?
+
+        ORDER BY time_from
+
+        """,
+        (
+            date,
+        )
+    ).fetchall()
+
+
+    conn.close()
+
+
+
+    return [
+        {
+            "id": row[0],
+            "room": row[1],
+            "time_from": row[2],
+            "time_to": row[3],
+            "who": row[4],
+            "email": row[5],
+        }
+        for row in rows
+    ]
+
+
+
+# =====================================================
+# CANCEL
+# =====================================================
+
+
+def cancel_booking(booking_id):
+
+    conn = create_connection()
+
+
+    exists = conn.execute(
+        """
+        SELECT COUNT(*)
+
+        FROM bookings
+
+        WHERE id=?
+
+        """,
+        (
+            booking_id,
+        )
+    ).fetchone()[0]
+
+
+
+    if exists == 0:
+
+        conn.close()
+
+        raise ValueError(
+            "Бронь не найдена"
+        )
+
+
 
     conn.execute(
         """
         DELETE FROM bookings
-        WHERE id = ?
+
+        WHERE id=?
+
         """,
-        (booking_id,)
+        (
+            booking_id,
+        )
     )
 
+
+
     conn.commit()
+
     conn.close()
 
+
+
     return {
-        "status": "cancelled",
-        "id": booking_id
+        "success": True,
+        "message": "Бронь отменена"
     }
 
 
-def list_bookings(date):
-    """
-    Показывает существующие брони.
-    """
 
-    conn = create_connection()
+# =====================================================
+# MAP
+# =====================================================
 
-    rows = conn.execute(
-        """
-        SELECT *
-        FROM bookings
-        WHERE date = ?
-        """,
-        (date,)
-    ).fetchall()
 
-    conn.close()
+FUNCTIONS = {
 
-    return [dict(row) for row in rows]
+    "find_free_rooms":
+        find_free_rooms,
+
+    "book_room":
+        book_room,
+
+    "cancel_booking":
+        cancel_booking,
+
+    "list_rooms":
+        list_rooms,
+
+    "list_bookings":
+        list_bookings,
+}

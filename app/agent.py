@@ -1,66 +1,19 @@
-
 import json
 import time
-import urllib.request
 
-
-from app.config import (
-    OPENAI_API_KEY,
-    MODEL_NAME
-)
+from openai import OpenAI
 
 from app.prompts import SYSTEM_PROMPT_V1
-
 from app.tools import (
-    list_rooms,
-    find_free_rooms,
-    book_room,
-    cancel_booking,
-    list_bookings
+    TOOLS,
+    FUNCTIONS,
 )
 
-from app.tool_schema import TOOLS
+
+client = OpenAI()
 
 
-FUNCTIONS = {
-    "list_rooms": list_rooms,
-    "find_free_rooms": find_free_rooms,
-    "book_room": book_room,
-    "cancel_booking": cancel_booking,
-    "list_bookings": list_bookings,
-}
-
-
-BASE_URL = "https://api.openai.com/v1"
-
-
-def chat(messages, tools=None, **params):
-    """
-    Запрос к LLM.
-    """
-
-    body = {
-        "model": MODEL_NAME,
-        "messages": messages,
-        **params
-    }
-
-    if tools:
-        body["tools"] = tools
-
-
-    request = urllib.request.Request(
-        f"{BASE_URL}/chat/completions",
-        data=json.dumps(body).encode(),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {OPENAI_API_KEY}",
-        },
-    )
-
-
-    with urllib.request.urlopen(request) as response:
-        return json.load(response)
+TRACE = []
 
 
 
@@ -70,88 +23,117 @@ def run_agent(history, max_steps=5):
         "steps": 0,
         "tool_calls": [],
         "tokens": 0,
-        "seconds": 0.0
+        "seconds": 0.0,
     }
 
-    start = time.time()
+
+    t0 = time.time()
 
 
     for _ in range(max_steps):
 
-        response = chat(
-            [
+
+        response = client.chat.completions.create(
+            model="gpt-4.1-mini",
+            messages=[
                 {
                     "role": "system",
                     "content": SYSTEM_PROMPT_V1
                 }
             ] + history,
-            tools=TOOLS
+            tools=TOOLS,
         )
 
 
         trace["steps"] += 1
 
-        trace["tokens"] += response.get(
-            "usage",
-            {}
-        ).get(
-            "total_tokens",
-            0
-        )
+
+        if response.usage:
+
+            trace["tokens"] += (
+                response.usage.total_tokens
+            )
 
 
-        message = response["choices"][0]["message"]
+        msg = response.choices[0].message
 
 
-        if not message.get("tool_calls"):
+
+        # финальный ответ
+
+        if not msg.tool_calls:
+
+
+            answer = msg.content or ""
+
 
             history.append(
                 {
                     "role": "assistant",
-                    "content": message["content"]
+                    "content": answer,
                 }
             )
 
+
             trace["seconds"] = round(
-                time.time() - start,
+                time.time() - t0,
                 2
             )
 
-            return message["content"], history, trace
+
+            return answer, history, trace
 
 
+
+        # сохраняем вызовы модели
 
         history.append(
             {
                 "role": "assistant",
-                "content": message.get("content") or "",
-                "tool_calls": message["tool_calls"]
+                "content": msg.content or "",
+                "tool_calls": [
+                    tc.model_dump()
+                    for tc in msg.tool_calls
+                ],
             }
         )
 
 
-        for call in message["tool_calls"]:
 
-            name = call["function"]["name"]
+        for call in msg.tool_calls:
 
-            args = json.loads(
-                call["function"]["arguments"] or "{}"
-            )
+
+            name = call.function.name
 
 
             try:
 
-                function = FUNCTIONS.get(name)
+                args = json.loads(
+                    call.function.arguments
+                    or "{}"
+                )
 
-                if function is None:
+
+                fn = FUNCTIONS.get(name)
+
+
+                if fn is None:
+
                     raise ValueError(
-                        f"Инструмент {name} не найден"
+                        f"Инструмента {name} нет"
                     )
 
-                result = function(**args)
+
+                result = fn(**args)
 
 
-            except Exception as e:
+
+            except (
+                ValueError,
+                TypeError,
+                KeyError
+            ) as e:
+
 
                 result = {
                     "status": "error",
@@ -159,47 +141,63 @@ def run_agent(history, max_steps=5):
                 }
 
 
-            trace["tool_calls"].append(name)
+
+            trace["tool_calls"].append(
+                name
+            )
 
 
             history.append(
                 {
                     "role": "tool",
-                    "tool_call_id": call["id"],
+                    "tool_call_id": call.id,
                     "content": json.dumps(
                         result,
                         ensure_ascii=False
-                    )
+                    ),
                 }
             )
 
 
+
     trace["seconds"] = round(
-        time.time() - start,
+        time.time() - t0,
         2
     )
 
 
     return (
-        "Не удалось выполнить задачу",
+        "Не смог решить задачу за лимит шагов. Попробуйте уточнить запрос.",
         history,
-        trace
+        trace,
     )
+
+
 
 
 
 def ask(user_text, history=None):
 
+
     if history is None:
+
         history = []
 
 
     history.append(
         {
             "role": "user",
-            "content": user_text
+            "content": user_text,
         }
     )
 
 
-    return run_agent(history)
+    answer, history, trace = run_agent(
+        history
+    )
+
+
+    TRACE.append(trace)
+
+
+    return answer, history
