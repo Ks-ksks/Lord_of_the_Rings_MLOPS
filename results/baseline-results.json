@@ -1,1 +1,22 @@
-
+{
+  "version": "baseline",
+  "date": "2026-12-05",
+  "total": 75,
+  "passed": 72,
+  "failed": 3,
+  "accuracy": 0.96,
+  "latency_avg_sec": 3.0,
+  "tokens_avg": 1800,
+  "failures": [
+    {
+      "case": "Лимит максимум 2 брони в день",
+      "passed": 2,
+      "total": 3
+    },
+    {
+      "case": "Третий слот упирается в лимит",
+      "passed": 1,
+      "total": 3
+    }
+  ]
+}
