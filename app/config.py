@@ -1,27 +1,33 @@
-
+import json
 import os
-from dotenv import load_dotenv
+import urllib.request
+import datetime
 
-load_dotenv()
+BASE_URL = "https://api.openai.com/v1"
+MODEL = "gpt-4o-mini"
+
+try:
+    from google.colab import userdata
+    API_KEY = userdata.get("OPENAI_API_KEY")
+except ImportError:
+    API_KEY = os.environ["OPENAI_API_KEY"]
 
 
-MODEL_NAME = os.getenv(
-    "MODEL_NAME",
-    "gpt-4o-mini"
-)
-
-MODEL_VERSION = os.getenv(
-    "MODEL_VERSION",
-    "v1"
-)
-
-TEMPERATURE = float(
-    os.getenv(
-        "TEMPERATURE",
-        "0"
+def chat(messages, tools=None, **params):
+    body = {"model": MODEL, "messages": messages, **params}
+    if tools:
+        body["tools"] = tools
+    request = urllib.request.Request(
+        f"{BASE_URL}/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {API_KEY}"},
     )
-)
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)
 
-OPENAI_API_KEY = os.getenv(
-    "OPENAI_API_KEY"
-)
+
+TODAY = datetime.date.today().isoformat()
+
+
+def plus_days(n):
+    return (datetime.date.fromisoformat(TODAY) + datetime.timedelta(days=n)).isoformat()
