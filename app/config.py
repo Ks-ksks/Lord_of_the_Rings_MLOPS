@@ -14,6 +14,7 @@ except ImportError:
 
 
 def chat(messages, tools=None, **params):
+    params.setdefault("temperature", 0)
     body = {"model": MODEL, "messages": messages, **params}
     if tools:
         body["tools"] = tools
