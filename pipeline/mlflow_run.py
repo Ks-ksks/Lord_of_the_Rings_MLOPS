@@ -1,0 +1,55 @@
+import mlflow
+from datetime import date
+import subprocess
+
+
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+
+mlflow.set_experiment("booking-agent-evaluation")
+
+
+def get_git_commit():
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"]
+        ).decode().strip()
+    except Exception:
+        return "unknown"
+
+
+def create_run(version, accuracy, latency, tokens):
+
+    with mlflow.start_run(run_name=version):
+
+        # Metrics
+        mlflow.log_metric("accuracy", accuracy)
+        mlflow.log_metric("latency_avg_sec", latency)
+        mlflow.log_metric("tokens_avg", tokens)
+
+        # Parameters
+        mlflow.log_param("version", version)
+        mlflow.log_param("date", str(date.today()))
+
+        # Tags
+        mlflow.set_tag("code_version", "v1.0")
+        mlflow.set_tag("eval_version", "v1")
+        mlflow.set_tag("git_commit", get_git_commit())
+
+
+create_run(
+    "baseline",
+    accuracy=0.96,
+    latency=3,
+    tokens=1800
+)
+
+
+create_run(
+    "candidate",
+    accuracy=0.92,
+    latency=3,
+    tokens=2500
+)
+
+
+print("MLflow runs created")
