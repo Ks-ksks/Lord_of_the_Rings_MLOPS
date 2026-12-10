@@ -1,7 +1,7 @@
 
 # Project Passport
 
-## Project
+## 1.  Project
 
 Meeting room booking assistant.
 
@@ -128,6 +128,10 @@ baseline run;
 candidate run.
 
 Candidate run was evaluated with the quality gate.
+
+Selected release run: candidate
+
+MLflow run ID: a351206a2d574d499acf4a86aa3919bb
 
 Model and prompt versioning:
 
