@@ -3,6 +3,10 @@ import os
 import urllib.request
 import datetime
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 BASE_URL = "https://api.openai.com/v1"
 MODEL = "gpt-4o-mini"
 

@@ -1,3 +1,4 @@
+import sys
 import mlflow
 from mlflow.tracking import MlflowClient
 
@@ -28,15 +29,29 @@ if not runs:
 
 candidate_run = runs[0]
 
-accuracy = candidate_run.data.metrics["accuracy"]
+metrics = candidate_run.data.metrics
+
+accuracy = metrics.get("accuracy")
+tokens = metrics.get("tokens_avg")
+latency = metrics.get("latency_avg_sec")
+
 
 threshold = 0.95
 
-print(f"Candidate accuracy: {accuracy}")
+
+print("=== QUALITY GATE ===")
+print(f"Run ID: {candidate_run.info.run_id}")
+print(f"Accuracy: {accuracy}")
+print(f"Tokens avg: {tokens}")
+print(f"Latency avg sec: {latency}")
 print(f"Required threshold: {threshold}")
+
 
 if accuracy >= threshold:
     print("QUALITY GATE: PASSED")
+    sys.exit(0)
+
 else:
     print("QUALITY GATE: FAILED")
     print("Reason: accuracy below threshold")
+    sys.exit(1)
