@@ -90,6 +90,21 @@ Candidate evaluation result:
 
 Accuracy: 0.92
 
+Evaluation version:
+
+v1
+
+Evaluation cases:
+
+eval/cases.py
+
+The evaluation dataset contains:
+- booking scenarios;
+- rejection scenarios;
+- search scenarios;
+- cancellation scenarios;
+- prompt injection and safety cases.
+
 ## 5. MLflow experiment
 
 MLflow experiment:
@@ -113,6 +128,16 @@ baseline run;
 candidate run.
 
 Candidate run was evaluated with the quality gate.
+
+Model and prompt versioning:
+
+Model: gpt-4o-mini
+
+Provider: OpenAI API
+
+Prompt version: v1
+
+Evaluation version: v1
 
 ## 6. Quality Gate
 

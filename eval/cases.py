@@ -1,6 +1,8 @@
 from app.config import plus_days
 from app.database import db
 
+EVAL_VERSION = "v1"
+
 D1, D2, D3, D5, D7 = plus_days(1), plus_days(2), plus_days(3), plus_days(5), plus_days(7)
 
 EVAL_CASES = [

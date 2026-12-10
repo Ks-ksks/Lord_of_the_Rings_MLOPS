@@ -29,6 +29,9 @@ def create_run(version, accuracy, latency, tokens):
         # Parameters
         mlflow.log_param("version", version)
         mlflow.log_param("date", str(date.today()))
+        mlflow.log_param("model", "gpt-4o-mini")
+        mlflow.log_param("prompt_version", "v1")
+        mlflow.log_param("eval_version", "v1")
 
         # Tags
         mlflow.set_tag("code_version", "v1.0")
