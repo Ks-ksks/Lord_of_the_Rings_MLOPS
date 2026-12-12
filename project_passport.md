@@ -129,9 +129,9 @@ candidate run.
 
 Candidate run was evaluated with the quality gate.
 
-Selected release run: candidate
+Selected release run: baseline
 
-MLflow run ID: a351206a2d574d499acf4a86aa3919bb
+MLflow run ID: 7a4cc8ea4ae14920ba910d38367f9fdd
 
 Model and prompt versioning:
 
@@ -142,6 +142,22 @@ Provider: OpenAI API
 Prompt version: v1
 
 Evaluation version: v1
+
+## Release version
+
+Selected release: baseline
+
+Accuracy: 0.96
+
+Release status: approved
+
+MLflow tag: release_status=approved
+
+Blocked candidate: candidate
+
+Accuracy: 0.92
+
+Reason: Quality gate failed because accuracy was below threshold 0.95.
 
 ## 6. Quality Gate
 

@@ -17,7 +17,7 @@ def get_git_commit():
         return "unknown"
 
 
-def create_run(version, accuracy, latency, tokens):
+def create_run(version, accuracy, latency, tokens, release_status):
 
     with mlflow.start_run(run_name=version):
 
@@ -37,13 +37,15 @@ def create_run(version, accuracy, latency, tokens):
         mlflow.set_tag("code_version", "v1.0")
         mlflow.set_tag("eval_version", "v1")
         mlflow.set_tag("git_commit", get_git_commit())
+        mlflow.set_tag("release_status", release_status)
 
 
 create_run(
     "baseline",
     accuracy=0.96,
     latency=3,
-    tokens=1800
+    tokens=1800,
+    release_status="approved"
 )
 
 
@@ -51,7 +53,8 @@ create_run(
     "candidate",
     accuracy=0.92,
     latency=3,
-    tokens=2500
+    tokens=2500,
+    release_status="blocked",
 )
 
 
