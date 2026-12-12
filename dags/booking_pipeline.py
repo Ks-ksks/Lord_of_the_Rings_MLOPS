@@ -21,14 +21,14 @@ with DAG(
         bash_command="PYTHONPATH=. python3 pipeline/evaluate.py",
     )
 
-    quality_gate = BashOperator(
-        task_id="quality_gate",
+    validate = BashOperator(
+        task_id="validate",
         bash_command="PYTHONPATH=. python3 pipeline/quality_gate.py",
     )
 
     publish = BashOperator(
         task_id="publish",
-        bash_command="mkdir -p artifacts && echo candidate > artifacts/production_version.txt",
+        bash_command="mkdir -p artifacts && echo baseline > artifacts/production_version.txt",
     )
 
-    prepare >> evaluate >> quality_gate >> publish
+    prepare >> evaluate >> validate >> publish
