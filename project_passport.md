@@ -217,3 +217,21 @@ PYTHONPATH=. python3 pipeline/quality_gate.py
 
 Configuration secrets are provided through environment variables.
 Sensitive data and keys are excluded from the repository.
+
+## 9. Docker
+
+Docker image:
+
+booking-agent
+
+Build:
+
+docker build -t booking-agent .
+
+Run:
+
+docker run booking-agent
+
+Container command:
+
+python -m eval.run
